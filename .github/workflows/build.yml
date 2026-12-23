@@ -1,0 +1,98 @@
+name: Build Liger Loader APK (C++ Connect Panel)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Liger Loader source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools'
+
+      - name: Install Android SDK platform, build tools, NDK and CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Generate launcher icons from logo
+        run: |
+          python3 -m pip install pillow --quiet || python3 -m pip install pillow || true
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          candidates = ['branding/liger_logo.png', 'app/src/main/res/drawable/app_logo.png']
+          src = next((p for p in candidates if os.path.isfile(p)), None)
+          if not src:
+              raise SystemExit(0)
+          im = Image.open(src).convert('RGBA')
+          res = 'app/src/main/res'
+          densities = {'mipmap-mdpi': 48, 'mipmap-hdpi': 72, 'mipmap-xhdpi': 96, 'mipmap-xxhdpi': 144, 'mipmap-xxxhdpi': 192}
+          for folder, size in densities.items():
+              d = os.path.join(res, folder)
+              os.makedirs(d, exist_ok=True)
+              small = im.resize((size, size), Image.Resampling.LANCZOS)
+              small.save(os.path.join(d, 'ic_launcher.png'))
+              small.save(os.path.join(d, 'ic_launcher_round.png'))
+          im.resize((512, 512), Image.Resampling.LANCZOS).save(os.path.join(res, 'drawable', 'app_logo.png'))
+          print('Liger Loader icons generated from', src)
+          PY
+
+      - name: Create signing keystore
+        run: |
+          mkdir -p keystore
+          if [ ! -f keystore/release.keystore ]; then
+            keytool -genkeypair -v -keystore keystore/release.keystore \
+              -storepass featurestic2026 -keypass featurestic2026 \
+              -alias featurestic -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Liger Loader, OU=Connect, O=Dynamic, L=IN, S=IN, C=IN"
+          fi
+          keytool -list -v -keystore keystore/release.keystore -storepass featurestic2026 | grep SHA256
+
+      - name: Build signed release APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean assembleRelease --no-daemon --stacktrace
+
+      - name: Rename release APK
+        run: cp app/build/outputs/apk/release/app-release.apk LigerLoader01-connect.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LigerLoader01-connect
+          path: LigerLoader01-connect.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: LigerLoader01-connect.apk
+          tag_name: v1.3.0-connect
+          name: Liger Loader v1.3.0 (C++ Connect Panel)
+          body: |
+            - Dynamic D-Core /connect panel embedded into native C++ source (libligerconnect.so)
+            - GitHub release libbgmi.so wired for RAM-only (memfd) injection + offline asset fallback
+            - Local C++ license verification, no dependency on disabled shield server
