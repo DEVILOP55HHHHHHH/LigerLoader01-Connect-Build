@@ -58,8 +58,8 @@ public class ConnectPanelActivity extends AppCompatActivity {
         web.addJavascriptInterface(new Bridge(this), "LigerConnect");
         web.setWebViewClient(new WebViewClient() {
             @Override
-            public boolean shouldOverrideUrlLoading(WebView view, android.net.Uri uri) {
-                String url = uri.toString();
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                String url = request.getUrl().toString();
                 if (url.startsWith("https://ligerloader.dynamicflash.xyz/login")) {
                     openLogin();
                     return true;
