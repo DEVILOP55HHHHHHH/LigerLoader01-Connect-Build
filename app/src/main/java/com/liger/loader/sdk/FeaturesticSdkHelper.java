@@ -106,15 +106,6 @@ public final class FeaturesticSdkHelper {
      * (memfd_create). Zero disk writes, zero storage leakage.
      */
     public static String resolveEffectivePluginSo(Context context) {
-        try {
-            String payload = com.featurestic.box.FeaturesticBoxCore.getInMemoryPluginPayload();
-            if (payload != null && !payload.trim().isEmpty()) {
-                int bar = payload.indexOf('|');
-                String url = bar >= 0 ? payload.substring(0, bar).trim() : payload.trim();
-                if (!url.isEmpty()) return url;
-            }
-        } catch (Throwable ignored) {
-        }
         // C++ connect panel runtime config (GitHub release libbgmi.so).
         try {
             String live = com.liger.loader.auth.LigerSecurityGuard.getLiveSoUrl();
